@@ -23,104 +23,63 @@ public sealed class CombineItemController(ISptLogger<CombineItemController> logg
             return httpResponseUtil.AppendErrorToOutput(output, "Missing data in body");
         }
 
-#if DEBUG
-        logger.Info($"Received request to merge: SourceItem: {body.SourceItem}, TargetItem: {body.TargetItem}, SourceAmount: {body.SourceAmount}, TargetAmount: {body.TargetAmount}"); 
-#endif
+        logger.Debug($"Received request to merge: SourceItem: {body.SourceItem}, TargetItem: {body.TargetItem}, SourceAmount: {body.SourceAmount}, TargetAmount: {body.TargetAmount}");
 
-        var sourceItem = pmcData.Inventory?.Items?
-            .FirstOrDefault(i => i.Id == body.SourceItem);
-        var targetItem = pmcData.Inventory?.Items?
-            .FirstOrDefault(i => i.Id == body.TargetItem);
+        var inventories = inventoryHelper.GetOwnerInventoryItems(body, body.SourceItem.Value, sessionId);
+        var sourceItem = inventories.From?.FirstOrDefault(i => i.Id == body.SourceItem);
+        var targetItem = inventories.To?.FirstOrDefault(i => i.Id == body.TargetItem);
 
         if (sourceItem == null || targetItem == null)
         {
-            return httpResponseUtil.AppendErrorToOutput(output, $"Could not find source or target item! Soruce: {body.SourceItem}, Target; {body.TargetItem}");
+            return httpResponseUtil.AppendErrorToOutput(output, $"Could not find source or target item! Source: {body.SourceItem}, Target: {body.TargetItem}");
+        }
+
+        if (sourceItem.Template != targetItem.Template)
+        {
+            return httpResponseUtil.AppendErrorToOutput(output, $"Items are not the same! Source: {sourceItem.Template}, Target: {targetItem.Template}");
         }
 
         sourceItem.AddUpd();
         targetItem.AddUpd();
 
-        var noUses = false;
+        var noUses = body.SourceAmount <= body.TransferAmount;
 
+        // An unused item has no MedKit or FoodDrink yet, so it starts with the amount the client has
         switch (body.Type)
         {
             case "medical":
-                if (sourceItem.Upd!.MedKit is UpdMedKit sourceMedKit && targetItem.Upd!.MedKit is UpdMedKit targetMedKit)
-                {
-                    sourceMedKit.HpResource -= body.TransferAmount;
-                    targetMedKit.HpResource += body.TransferAmount;
+                var sourceMedKit = sourceItem.Upd!.MedKit ??= new UpdMedKit { HpResource = body.SourceAmount };
+                var targetMedKit = targetItem.Upd!.MedKit ??= new UpdMedKit { HpResource = body.TargetAmount };
 
-                    if (sourceMedKit.HpResource < 1d)
-                    {
-                        noUses = true;
-                    }
-                }
-                else if (sourceItem.Template == targetItem.Template)
-                {
-                    var newSourceMedKit = sourceItem.Upd!.MedKit ??= new();
-                    newSourceMedKit.HpResource = body.SourceAmount;
+                sourceMedKit.HpResource -= body.TransferAmount;
+                targetMedKit.HpResource += body.TransferAmount;
 
-                    var newTargetMedKit = targetItem.Upd!.MedKit ??= new();
-                    newTargetMedKit.HpResource = body.TargetAmount;
-
-                    newSourceMedKit.HpResource -= body.TransferAmount;
-                    newTargetMedKit.HpResource += body.TransferAmount;
-
-                    if (newSourceMedKit.HpResource < 1d)
-                    {
-                        noUses = true;
-                    }
-
-                    logger.Warning("MedKit was missing on source or target item - attempted to resolve with Template");
-                }
-                else
-                {
-                    const string errorMessage = "MedKit was missing on source or target item!";
-                    logger.Error(errorMessage);
-                    return httpResponseUtil.AppendErrorToOutput(output, errorMessage);
-                }
+                noUses |= sourceMedKit.HpResource < 1d;
                 break;
             case "food":
-                if (sourceItem.Upd!.FoodDrink is UpdFoodDrink sourceFoodDrink && targetItem.Upd!.FoodDrink is UpdFoodDrink targetFoodDrink)
-                {
-                    sourceFoodDrink.HpPercent -= body.TransferAmount;
-                    targetFoodDrink.HpPercent += body.TransferAmount;
+                var sourceFoodDrink = sourceItem.Upd!.FoodDrink ??= new UpdFoodDrink { HpPercent = body.SourceAmount };
+                var targetFoodDrink = targetItem.Upd!.FoodDrink ??= new UpdFoodDrink { HpPercent = body.TargetAmount };
 
-                    if (sourceFoodDrink.HpPercent < 1d)
-                    {
-                        noUses = true;
-                    }
-                }
-                else if (sourceItem.Template == targetItem.Template)
-                {
-                    var newSourceFoodDrink = sourceItem.Upd!.FoodDrink ??= new();
-                    newSourceFoodDrink.HpPercent = body.SourceAmount;
+                sourceFoodDrink.HpPercent -= body.TransferAmount;
+                targetFoodDrink.HpPercent += body.TransferAmount;
 
-                    var newTargetFoodDrink = targetItem.Upd!.FoodDrink ??= new();
-                    newTargetFoodDrink.HpPercent = body.TargetAmount;
-
-                    newSourceFoodDrink.HpPercent -= body.TransferAmount;
-                    newTargetFoodDrink.HpPercent += body.TransferAmount;
-
-                    if (newSourceFoodDrink.HpPercent < 1d)
-                    {
-                        noUses = true;
-                    }
-
-                    logger.Warning("FoodDrink was missing on source or target item - attempted to resolve with Template");
-                }
-                else
-                {
-                    const string errorMessage = "FoodDrink was missing on source or target item!";
-                    logger.Error(errorMessage);
-                    return httpResponseUtil.AppendErrorToOutput(output, errorMessage);
-                }
+                noUses |= sourceFoodDrink.HpPercent < 1d;
                 break;
+            default:
+                return httpResponseUtil.AppendErrorToOutput(output, $"Unknown type: {body.Type}");
         }
 
-        if (body.SourceAmount <= body.TransferAmount || noUses)
+        if (noUses)
         {
-            inventoryHelper.RemoveItem(pmcData, body.SourceItem.Value, sessionId);
+            // RemoveItem only finds items in the PMC inventory
+            if (inventories.From == pmcData.Inventory?.Items)
+            {
+                inventoryHelper.RemoveItem(pmcData, body.SourceItem.Value, sessionId);
+            }
+            else
+            {
+                inventories.From!.Remove(sourceItem);
+            }
         }
 
         return output;

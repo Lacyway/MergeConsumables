@@ -5,55 +5,67 @@ using EFT.InventoryLogic;
 using EFT.InventoryLogic.Operations;
 using MergeConsumables.Descriptors;
 using MergeConsumables.Results;
+using SPTushonka.GameClasses;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace MergeConsumables.Operations;
 
-public sealed class MergeFoodOperation : AbstractAsyncOperation<MergeFoodResult>
+[GameClass]
+public sealed partial class MergeFoodOperation : AbstractAsyncOperation<MergeFoodResult>
 {
     public Item SourceItem;
     public ItemAddress SourceAddress;
     public Item TargetItem;
     public ItemAddress TargetAddress;
-    public float Count;
     public MergeFoodResult Result;
 
-    public MergeFoodOperation(ushort id, ItemController controller, MergeFoodResult result) : base(id, controller, result)
+    public partial MergeFoodOperation(ushort id, ItemController controller, MergeFoodResult result);
+
+    partial void OnCreated(ushort id, ItemController controller, MergeFoodResult result)
     {
+        Result = result;
         SourceItem = result.Item;
         SourceAddress = SourceItem.Parent;
         TargetItem = result.TargetItem;
         TargetAddress = TargetItem.Parent;
-        Count = result.Count;
     }
 
-    public override async Task<IResult> ExecuteInternal()
+    public override Il2CppSystem.Threading.Tasks.Task<IResult> ExecuteInternal()
     {
-        await OutProcess(SourceItem, SourceAddress, TargetAddress, new AddSuboperation(SourceItem, this));
+        return ExecuteAsync().ToIl2Cpp();
+    }
+
+    private async Task<IResult> ExecuteAsync()
+    {
+        await OutProcess(SourceItem, SourceAddress, TargetAddress, new RemoveSuboperation(SourceItem, this)).AsManaged();
         Execute();
-        await InProcess(TargetItem, TargetAddress, new RemoveSuboperation(TargetItem, TargetAddress, this));
+        await InProcess(TargetItem, TargetAddress, new AddSuboperation(TargetItem, TargetAddress, this)).AsManaged();
         return FinishExecution();
     }
 
     public override BaseInventoryCommand ToBaseInventoryCommand(string ownerId)
     {
-        return _executableResult.Value.ToCombineItemsModel();
+        var command = Result.ToCombineItemsModel();
+        command.FromOwner = ConvertOwner(GetRealOwner(SourceAddress, SourceItem.OriginalAddress), ownerId);
+        command.ToOwner = ConvertOwner(TargetAddress.GetOwner(), ownerId);
+        return command;
     }
 
     public override string ToString()
     {
-        return $"Merging {SourceItem.ToFullString()} with {TargetItem.ToFullString()}, Count: {Count}";
+        return $"Merging {SourceItem.ToFullString()} with {TargetItem.ToFullString()}, Count: {Result.Count}";
     }
 
     public override InventoryOperationDescriptor ToDescriptor()
     {
-        return new MergeFoodDescriptor()
+        return new MergeFoodDescriptor
         {
             Operation = this,
             OwnerId = OwnerId,
             OperationId = Id,
             SourceItem = SourceItem.Id,
             TargetItem = TargetItem.Id,
-            Count = Count
+            Count = Result.Count
         };
     }
 }

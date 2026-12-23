@@ -19,52 +19,57 @@ public static class ItemManipulatorExtensions
             return new StringError("Same item?");
         }
 
-        if (targetItem.MedKitComponent.HpResource >= targetItem.MedKitComponent.MaxHpResource)
+        var rootComponent = item.MedKitComponent;
+        var targetComponent = targetItem.MedKitComponent;
+
+        if (targetComponent.HpResource >= targetComponent.MaxHpResource)
         {
             return new StringError("Already max");
         }
 
-        var rootComponent = item.MedKitComponent;
-        var targetComponent = targetItem.MedKitComponent;
-
         var originalRootHp = rootComponent.HpResource;
         var originalTargetHp = targetComponent.HpResource;
 
-        var maxTransferable = Mathf.Min(targetComponent.MaxHpResource - targetComponent.HpResource, rootComponent.HpResource);
+        var maxTransferable = Mathf.Min(targetComponent.MaxHpResource - originalTargetHp, originalRootHp);
         var transferAmount = count > 0 ? Mathf.Min(count, maxTransferable) : maxTransferable;
 
-        rootComponent.HpResource -= transferAmount;
-        targetComponent.HpResource += transferAmount;
+        rootComponent.HpResource = originalRootHp - transferAmount;
+        targetComponent.HpResource = originalTargetHp + transferAmount;
 
-        OperationResult<DiscardResult> discard = default;
-#if DEBUG
-        MC_Plugin.MC_Logger.LogInfo($"Resource has {rootComponent.HpResource} units left"); 
-#endif
+        var from = item.CurrentAddress;
+        DiscardResult discarded = null;
         if (rootComponent.HpResource < 1f)
         {
-#if DEBUG
-            MC_Plugin.MC_Logger.LogInfo("Destroying component due to less than 0"); 
-#endif
-            discard = ItemManipulator.Discard(item, itemController, false);
-            if (!discard.Succeeded)
+            var discard = ItemManipulator.Discard(item, itemController, false);
+            if (discard.Failed)
             {
                 rootComponent.HpResource = originalRootHp;
                 targetComponent.HpResource = originalTargetHp;
 
-                MC_Plugin.MC_Logger.LogError(discard.Error);
+                MC_Plugin.MC_Logger.LogError(discard.Error.ToString());
                 return discard.Error;
             }
+
+            discarded = discard.Value;
         }
 
         if (simulate)
         {
-            discard.Value?.RollBack();
+            discarded?.RollBack();
 
             rootComponent.HpResource = originalRootHp;
             targetComponent.HpResource = originalTargetHp;
         }
 
-        return new MergeMedsResult(item, item.CurrentAddress, targetItem, transferAmount, discard, itemController);
+        return new MergeMedsResult
+        {
+            Source = item,
+            From = from,
+            Target = targetItem,
+            Count = transferAmount,
+            Discarded = discarded,
+            ItemController = itemController
+        };
     }
 
     public static OperationResult<MergeFoodResult> MergeFood(FoodDrink item, FoodDrink targetItem, float count, ItemController itemController, bool simulate)
@@ -79,45 +84,56 @@ public static class ItemManipulatorExtensions
             return new StringError("Same item?");
         }
 
-        if (targetItem.FoodDrinkComponent.HpPercent >= targetItem.FoodDrinkComponent.MaxResource)
+        var rootComponent = item.FoodDrinkComponent;
+        var targetComponent = targetItem.FoodDrinkComponent;
+
+        if (targetComponent.HpPercent >= targetComponent.MaxResource)
         {
             return new StringError("Already max");
         }
 
-        var rootComponent = item.FoodDrinkComponent;
-        var targetComponent = targetItem.FoodDrinkComponent;
-
         var originalRootHp = rootComponent.HpPercent;
         var originalTargetHp = targetComponent.HpPercent;
 
-        var maxTransferable = Mathf.Min(targetComponent.MaxResource - targetComponent.HpPercent, rootComponent.HpPercent);
+        var maxTransferable = Mathf.Min(targetComponent.MaxResource - originalTargetHp, originalRootHp);
         var transferAmount = count > 0 ? Mathf.Min(count, maxTransferable) : maxTransferable;
 
-        rootComponent.HpPercent -= transferAmount;
-        targetComponent.HpPercent += transferAmount;
+        rootComponent.HpPercent = originalRootHp - transferAmount;
+        targetComponent.HpPercent = originalTargetHp + transferAmount;
 
-        OperationResult<DiscardResult> discard = default;
+        var from = item.CurrentAddress;
+        DiscardResult discarded = null;
         if (rootComponent.HpPercent < 1f)
         {
-            discard = ItemManipulator.Discard(item, itemController, false);
-            if (!discard.Succeeded)
+            var discard = ItemManipulator.Discard(item, itemController, false);
+            if (discard.Failed)
             {
                 rootComponent.HpPercent = originalRootHp;
                 targetComponent.HpPercent = originalTargetHp;
 
-                MC_Plugin.MC_Logger.LogError(discard.Error);
+                MC_Plugin.MC_Logger.LogError(discard.Error.ToString());
                 return discard.Error;
             }
+
+            discarded = discard.Value;
         }
 
         if (simulate)
         {
-            discard.Value?.RollBack();
+            discarded?.RollBack();
 
             rootComponent.HpPercent = originalRootHp;
             targetComponent.HpPercent = originalTargetHp;
         }
 
-        return new MergeFoodResult(item, item.CurrentAddress, targetItem, transferAmount, discard, itemController);
+        return new MergeFoodResult
+        {
+            Source = item,
+            From = from,
+            Target = targetItem,
+            Count = transferAmount,
+            Discarded = discarded,
+            ItemController = itemController
+        };
     }
 }

@@ -3,7 +3,7 @@ using EFT.InventoryLogic;
 using EFT.InventoryLogic.Operations;
 using MergeConsumables.Operations;
 using MergeConsumables.Results;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace MergeConsumables.Patches;
 

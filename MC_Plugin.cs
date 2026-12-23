@@ -1,26 +1,24 @@
 ﻿using BepInEx;
 using BepInEx.Logging;
-using EFT.BinarySerialization;
-using HarmonyLib;
-using MergeConsumables.Descriptors;
+using BepInEx.Unity.IL2CPP;
 using MergeConsumables.Patches;
 
 namespace MergeConsumables;
 
-[BepInPlugin("com.lacyway.mc", "MergeConsumables", "1.6.3")]
-internal sealed class MC_Plugin : BaseUnityPlugin
+[BepInDependency("com.sptushonka.core")]
+[BepInPlugin("com.lacyway.mc", "MergeConsumables", "2.0.0")]
+internal sealed class MC_Plugin : BasePlugin
 {
     internal static ManualLogSource MC_Logger;
 
-    private void Awake()
+    public override void Load()
     {
-        MC_Logger = Logger;
+        MC_Logger = Log;
 
-        MC_Logger.LogInfo($"{nameof(MC_Plugin)} has been loaded.");
         new ConvertOperationResultToOperation_Patch().Enable();
         new ExecutePossibleAction_Patch().Enable();
-        var harmony = new Harmony("com.lacyway.mc");
-        harmony.PatchAll();
-        BinarySerializationMirrorExtensions._types.AddRange([typeof(MergeFoodDescriptor), typeof(MergeMedsDescriptor)]);
+        new GetHighlightColor_Patch().Enable();
+
+        MC_Logger.LogInfo($"{nameof(MC_Plugin)} has been loaded.");
     }
 }

@@ -2,26 +2,26 @@
 using EFT;
 using EFT.InventoryLogic;
 using MergeConsumables.Models;
+using SPTushonka.GameClasses;
 
 namespace MergeConsumables.Results;
 
-public class MergeFoodResult : ITransferOrMergeResult, ISyncOperationResult
+[GameClass]
+public sealed partial class MergeFoodResult : Il2CppSystem.Object, ITransferOrMergeResult, ISyncOperationResult
 {
-    public MergeFoodResult(FoodDrink item, ItemAddress from, FoodDrink targetItem, float count, OperationResult<DiscardResult> discard, ItemController itemController)
-    {
-        _item = item;
-        From = from;
-        _targetItem = targetItem;
-        Count = count;
-        _discard = discard;
-        ItemController = itemController;
-    }
+    public FoodDrink Source;
+    public FoodDrink Target;
+    public DiscardResult Discarded;
+
+    public ItemAddress From { get; set; }
+    public float Count { get; set; }
+    public ItemController ItemController { get; set; }
 
     public Item Item
     {
         get
         {
-            return _item;
+            return Source;
         }
     }
 
@@ -29,73 +29,62 @@ public class MergeFoodResult : ITransferOrMergeResult, ISyncOperationResult
     {
         get
         {
-            return _targetItem;
+            return Target;
         }
     }
-
-    public ItemAddress From { get; }
 
     public Item TargetItem
     {
         get
         {
-            return _targetItem;
+            return Target;
         }
     }
 
-    public float Count { get; }
-
-    public ItemController ItemController { get; }
-
-    private readonly FoodDrink _item;
-    private readonly FoodDrink _targetItem;
-    private readonly OperationResult<DiscardResult> _discard;
+    public partial MergeFoodResult();
 
     public bool CanExecute(ItemController itemController)
     {
-        if (_item != null && _targetItem != null)
-        {
-            if (_item.TemplateId == _targetItem.TemplateId)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return Source != null && Target != null && Source.TemplateId == Target.TemplateId;
     }
 
     public OperationResult Execute()
     {
-        return ItemManipulatorExtensions.MergeFood(_item, _targetItem, Count, ItemController, false);
+        return ItemManipulatorExtensions.MergeFood(Source, Target, Count, ItemController, false);
     }
 
     public void RaiseEvents(IItemOwner controller, CommandStatus status)
     {
-        if (_discard.Succeeded && _discard.Value != null)
+        if (Discarded != null)
         {
-            _discard.Value.RaiseEvents(controller, status);
+            Discarded.RaiseEvents(controller, status);
         }
         else
         {
-            _item.RaiseRefreshEvent(false, true);
+            Source.RaiseRefreshEvent(false, true);
         }
 
-        _targetItem.RaiseRefreshEvent(false, true);
+        Target.RaiseRefreshEvent(false, true);
     }
 
     public void RollBack()
     {
-        if (_discard.Succeeded && _discard.Value != null)
-        {
-            _discard.Value.RollBack();
-        }
+        Discarded?.RollBack();
 
-        ItemManipulatorExtensions.MergeFood(_targetItem, _item, Count, ItemController, false);
+        Source.FoodDrinkComponent.HpPercent += Count;
+        Target.FoodDrinkComponent.HpPercent -= Count;
     }
 
     public CombineItemsModel ToCombineItemsModel()
     {
-        return new CombineItemsModel(_item.Id, _targetItem.Id,
-            _item.FoodDrinkComponent.HpPercent, _targetItem.FoodDrinkComponent.HpPercent, Count, "food");
+        return new CombineItemsModel
+        {
+            SourceItem = Source.Id,
+            TargetItem = Target.Id,
+            SourceAmount = Source.FoodDrinkComponent.HpPercent,
+            TargetAmount = Target.FoodDrinkComponent.HpPercent,
+            TransferAmount = Count,
+            Type = "food"
+        };
     }
 }
