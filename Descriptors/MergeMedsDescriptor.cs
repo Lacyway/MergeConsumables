@@ -4,14 +4,18 @@ using EFT.InventoryLogic;
 using EFT.InventoryLogic.Operations;
 using MergeConsumables.Errors;
 using MergeConsumables.Operations;
+using SPTushonka.GameClasses;
 
 namespace MergeConsumables.Descriptors;
 
-public sealed class MergeMedsDescriptor : InventoryOperationDescriptor
+[GameClass]
+public sealed partial class MergeMedsDescriptor : InventoryOperationDescriptor
 {
     public string SourceItem;
     public string TargetItem;
     public float Count;
+
+    public partial MergeMedsDescriptor();
 
     public override OperationCreationResult<AbstractOperation> ToInventoryOperation(IPlayer player)
     {
@@ -22,7 +26,7 @@ public sealed class MergeMedsDescriptor : InventoryOperationDescriptor
         }
         if (sourceItemResult.Value is not Meds sourceMeds)
         {
-            return new WrongTypeError(sourceItemResult.Value);
+            return new WrongTypeError { Item = sourceItemResult.Value };
         }
 
         var targetItemResult = player.FindItemById(TargetItem);
@@ -32,11 +36,10 @@ public sealed class MergeMedsDescriptor : InventoryOperationDescriptor
         }
         if (targetItemResult.Value is not Meds targetMeds)
         {
-            return new WrongTypeError(targetItemResult.Value);
+            return new WrongTypeError { Item = targetItemResult.Value };
         }
 
-        var result = ItemManipulatorExtensions.MergeMeds(sourceMeds, targetMeds,
-            Count, player.InventoryController, true);
+        var result = ItemManipulatorExtensions.MergeMeds(sourceMeds, targetMeds, Count, player.InventoryController, true);
         if (result.Failed)
         {
             return result.Error;
@@ -47,6 +50,6 @@ public sealed class MergeMedsDescriptor : InventoryOperationDescriptor
 
     public override string ToString()
     {
-        return $"Source: {SourceItem}, Target: {TargetItem}, Count: {Count}";
+        return $"ID: {OperationId}, OwnerId: {OwnerId}, Source: {SourceItem}, Target: {TargetItem}, Count: {Count}";
     }
 }

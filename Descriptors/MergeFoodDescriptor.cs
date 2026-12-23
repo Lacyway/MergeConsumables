@@ -4,14 +4,18 @@ using EFT.InventoryLogic;
 using EFT.InventoryLogic.Operations;
 using MergeConsumables.Errors;
 using MergeConsumables.Operations;
+using SPTushonka.GameClasses;
 
 namespace MergeConsumables.Descriptors;
 
-public sealed class MergeFoodDescriptor : InventoryOperationDescriptor
+[GameClass]
+public sealed partial class MergeFoodDescriptor : InventoryOperationDescriptor
 {
     public string SourceItem;
     public string TargetItem;
     public float Count;
+
+    public partial MergeFoodDescriptor();
 
     public override OperationCreationResult<AbstractOperation> ToInventoryOperation(IPlayer player)
     {
@@ -22,7 +26,7 @@ public sealed class MergeFoodDescriptor : InventoryOperationDescriptor
         }
         if (sourceItemResult.Value is not FoodDrink sourceFood)
         {
-            return new WrongTypeError(sourceItemResult.Value);
+            return new WrongTypeError { Item = sourceItemResult.Value };
         }
 
         var targetItemResult = player.FindItemById(TargetItem);
@@ -32,7 +36,7 @@ public sealed class MergeFoodDescriptor : InventoryOperationDescriptor
         }
         if (targetItemResult.Value is not FoodDrink targetFood)
         {
-            return new WrongTypeError(targetItemResult.Value);
+            return new WrongTypeError { Item = targetItemResult.Value };
         }
 
         var result = ItemManipulatorExtensions.MergeFood(sourceFood, targetFood, Count, player.InventoryController, true);

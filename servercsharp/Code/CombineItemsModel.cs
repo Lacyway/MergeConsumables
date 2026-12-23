@@ -1,10 +1,10 @@
 ﻿using SPTarkov.Server.Core.Models.Common;
-using SPTarkov.Server.Core.Models.Eft.Common.Request;
+using SPTarkov.Server.Core.Models.Eft.Inventory;
 using System.Text.Json.Serialization;
 
 namespace MergeConsumables;
 
-public sealed record CombineItemsModel : BaseInteractionRequestData
+public sealed record CombineItemsModel : InventoryBaseActionRequestData
 {
     [JsonPropertyName("sourceItem")]
     public MongoId? SourceItem { get; set; }

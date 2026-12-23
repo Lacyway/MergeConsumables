@@ -1,11 +1,15 @@
 ﻿using Diz.LanguageExtensions;
 using EFT.InventoryLogic;
+using SPTushonka.GameClasses;
 
 namespace MergeConsumables.Errors;
 
-public sealed class WrongTypeError(Item item) : Error
+[GameClass]
+public sealed partial class WrongTypeError : Error
 {
-    public Item Item = item;
+    public Item Item;
+
+    public partial WrongTypeError();
 
     public override string ToString()
     {

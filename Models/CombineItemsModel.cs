@@ -1,31 +1,31 @@
-﻿using System;
-using EFT.InventoryLogic.Operations;
-using Newtonsoft.Json;
+﻿using EFT.InventoryLogic.Operations;
+using SPTushonka.GameClasses;
 
 namespace MergeConsumables.Models;
 
-[Serializable]
-public sealed class CombineItemsModel(string sourceItem, string targetItem, float sourceAmount, float targetAmount, float transferAmount, string type) : BaseInventoryCommand
+[GameClass]
+public sealed partial class CombineItemsModel : CommandWithOwners
 {
-    public string Action = "Combine";
+    [GameField]
+    public partial string Action { get; set; }
 
-    [JsonProperty("sourceItem")]
-    public string SourceItem = sourceItem;
+    [GameField("sourceItem")]
+    public partial string SourceItem { get; set; }
 
-    [JsonProperty("targetItem")]
-    public string TargetItem = targetItem;
+    [GameField("targetItem")]
+    public partial string TargetItem { get; set; }
 
-    [JsonProperty("sourceAmount")]
-    public float SourceAmount = sourceAmount;
+    [GameField("sourceAmount")]
+    public partial float SourceAmount { get; set; }
 
-    [JsonProperty("targetAmount")]
-    public float TargetAmount = targetAmount;
+    [GameField("targetAmount")]
+    public partial float TargetAmount { get; set; }
 
-    [JsonProperty("transferAmount")]
-    public float TransferAmount = transferAmount;
+    [GameField("transferAmount")]
+    public partial float TransferAmount { get; set; }
 
-    [JsonProperty("type")]
-    public string Type = type;
+    [GameField("type")]
+    public partial string Type { get; set; }
 
     public override bool Queued
     {
@@ -33,5 +33,12 @@ public sealed class CombineItemsModel(string sourceItem, string targetItem, floa
         {
             return false;
         }
+    }
+
+    public partial CombineItemsModel();
+
+    partial void OnCreated()
+    {
+        Action = "Combine";
     }
 }

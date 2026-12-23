@@ -23,9 +23,9 @@ public static class MergeConsumablesSerialization
             EFTSerializationExtensions.RegisterPolymorphicType(serializer, deserializer);
             logger.LogInfo($"Registered {type.Name}.");
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            logger.LogError($"Failed registering {type.Name}.");
+            logger.LogError($"Failed registering {type.Name}: {ex}");
         }
     }
 
